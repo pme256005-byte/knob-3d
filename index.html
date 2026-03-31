@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>3D Animation | Dynamic Torus Knot & Particle Field</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Segoe UI', 'Poppins', 'Montserrat', sans-serif;
+        }
+        
+        /* Optional subtle info overlay - non-intrusive */
+        .info {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            color: rgba(255, 255, 255, 0.7);
+            background: rgba(0,0,0,0.4);
+            backdrop-filter: blur(5px);
+            padding: 8px 16px;
+            border-radius: 30px;
+            font-size: 14px;
+            pointer-events: none;
+            z-index: 10;
+            font-weight: 500;
+            letter-spacing: 0.5px;
+            font-family: monospace;
+            border-left: 3px solid #ff66cc;
+        }
+        
+        .controls-hint {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            color: rgba(255, 255, 255, 0.5);
+            background: rgba(0,0,0,0.3);
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-family: monospace;
+            pointer-events: none;
+            backdrop-filter: blur(4px);
+        }
+        
+        @media (max-width: 600px) {
+            .info, .controls-hint { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <div class="info">
+        ✦ 3D KNOT | DYNAMIC LIGHTS | PARTICLE CLOUD ✦
+    </div>
+    <div class="controls-hint">
+        🖱️ Drag to rotate view • Scroll to zoom
+    </div>
+
+    <!-- Import Three.js core and add-ons from CDN -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+        import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+        import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+        
+        // --- setup scene, camera, renderer ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x030318); // deep cosmic blue-black
+        scene.fog = new THREE.FogExp2(0x030318, 0.008); // subtle fog for depth
+
+        // Camera: perspective with nice framing
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(3, 2, 5);
+        camera.lookAt(0, 0, 0);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        renderer.toneMapping = THREE.ReinhardToneMapping;
+        renderer.toneMappingExposure = 1.2;
+        document.body.appendChild(renderer.domElement);
+
+        // --- Post Processing: Bloom for glowing effect ---
+        const renderScene = new RenderPass(scene, camera);
+        const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 1.2, 0.3, 0.85);
+        bloomPass.threshold = 0.1;  // bloom intensity threshold
+        bloomPass.strength = 0.65;
+        bloomPass.radius = 0.5;
+        const effectComposer = new EffectComposer(renderer);
+        effectComposer.addPass(renderScene);
+        effectComposer.addPass(bloomPass);
+
+        // --- Controls: allow user interaction while animation runs ---
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;      // smooth inertia
+        controls.dampingFactor = 0.05;
+        controls.autoRotate = false;
+        controls.enableZoom = true;
+        controls.enablePan = false;
+        controls.zoomSpeed = 1.0;
+        controls.rotateSpeed = 1.0;
+        controls.target.set(0, 0, 0);
+        
+        // --- Lighting System: Rich and dynamic ---
+        
+        // Ambient light: soft fill
+        const ambientLight = new THREE.AmbientLight(0x22223b);
+        scene.add(ambientLight);
+        
+        // Hemisphere light for gradient fill (sky/ground)
+        const hemiLight = new THREE.HemisphereLight(0x8b5cf6, 0x2dd4bf, 0.5);
+        scene.add(hemiLight);
+        
+        // Main directional light (sharp highlights)
+        const dirLight = new THREE.DirectionalLight(0xffffff, 1);
+        dirLight.position.set(2, 5, 3);
+        dirLight.castShadow = true;
+        dirLight.receiveShadow = false; // performance, shadows off for smoothness
+        scene.add(dirLight);
+        
+        // Back rim light (warm)
+        const rimLight = new THREE.PointLight(0xff7e5e, 0.8);
+        rimLight.position.set(-2, 1, -3);
+        scene.add(rimLight);
+        
+        // Dynamic colorful point lights (will move in animation)
+        const movingLight1 = new THREE.PointLight(0xff44aa, 0.9);
+        movingLight1.distance = 8;
+        movingLight1.decay = 1.5;
+        scene.add(movingLight1);
+        
+        const movingLight2 = new THREE.PointLight(0x44aaff, 0.9);
+        movingLight2.distance = 8;
+        movingLight2.decay = 1.5;
+        scene.add(movingLight2);
+        
+        const movingLight3 = new THREE.PointLight(0x88ff88, 0.6);
+        movingLight3.distance = 10;
+        scene.add(movingLight3);
+        
+        // A subtle fill light from below
+        const fillLight = new THREE.PointLight(0x3b82f6, 0.4);
+        fillLight.position.set(0, -2, 0);
+        scene.add(fillLight);
+        
+        // --- Central Object: Elegant Torus Knot with metallic shimmer ---
+        const geometry = new THREE.TorusKnotGeometry(1.0, 0.28, 180, 24, 3, 4);
+        const material = new THREE.MeshStandardMaterial({
+            color: 0xdd66ff,
+            emissive: 0x331144,
+            metalness: 0.85,
+            roughness: 0.25,
+            emissiveIntensity: 0.45,
+            flatShading: false
+        });
+        const torusKnot = new THREE.Mesh(geometry, material);
+        torusKnot.castShadow = true;
+        torusKnot.receiveShadow = false;
+        scene.add(torusKnot);
+        
+        // Add a subtle wireframe helper around the knot to enhance visual complexity
+        const wireframeMat = new THREE.MeshBasicMaterial({ color: 0x88aaff, wireframe: true, transparent: true, opacity: 0.12 });
+        const knotWire = new THREE.Mesh(geometry, wireframeMat);
+        knotWire.scale.set(1.02, 1.02, 1.02);
+        scene.add(knotWire);
+        
+        // --- Particle System: Starry Nebula Cloud with color gradient ---
+        const particleCount = 4500;
+        const particleGeometry = new THREE.BufferGeometry();
+        
+        // Positions: uniform distribution inside a sphere of radius 3.2 with slight flattening for cosmic look
+        const positions = new Float32Array(particleCount * 3);
+        const colors = new Float32Array(particleCount * 3);
+        
+        for (let i = 0; i < particleCount; i++) {
+            // Use spherical method for even distribution in a sphere (radius range 1.5 to 3.2)
+            const radius = 1.8 + Math.pow(Math.random(), 1.2) * 2.0;
+            const theta = Math.random() * Math.PI * 2;
+            const phi = Math.acos(2 * Math.random() - 1);
+            
+            const x = radius * Math.sin(phi) * Math.cos(theta);
+            const y = radius * Math.sin(phi) * Math.sin(theta) * 0.8; // slight disc flatten
+            const z = radius * Math.cos(phi);
+            
+            positions[i*3] = x;
+            positions[i*3+1] = y;
+            positions[i*3+2] = z;
+            
+            // Colors: based on position and random shifts - vibrant nebula palette (purple, cyan, pink)
+            const color = new THREE.Color();
+            const mixFactor = (radius - 1.5) / 2.2;
+            // Hue ranges from 0.55 (cyan) to 0.85 (magenta) with some randomness
+            let hue = 0.55 + mixFactor * 0.3 + Math.random() * 0.1;
+            // Saturation high, lightness variable
+            const saturation = 0.7 + Math.random() * 0.3;
+            let lightness = 0.5 + Math.random() * 0.4;
+            // special: particles near outer edge get more blue/purple
+            if (radius > 2.5) {
+                hue = 0.65 + Math.random() * 0.2;
+                lightness = 0.6;
+            } else {
+                hue = 0.55 + Math.random() * 0.3;
+            }
+            color.setHSL(hue, saturation, lightness);
+            
+            colors[i*3] = color.r;
+            colors[i*3+1] = color.g;
+            colors[i*3+2] = color.b;
+        }
+        
+        particleGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        particleGeometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+        
+        const particleMaterial = new THREE.PointsMaterial({
+            size: 0.045,
+            vertexColors: true,
+            transparent: true,
+            opacity: 0.85,
+            blending: THREE.AdditiveBlending
+        });
+        
+        const particleSystem = new THREE.Points(particleGeometry, particleMaterial);
+        scene.add(particleSystem);
+        
+        // --- Second Particle Layer: Tiny shimmering dust (more sparse, larger radius) ---
+        const dustCount = 2000;
+        const dustGeometry = new THREE.BufferGeometry();
+        const dustPositions = new Float32Array(dustCount * 3);
+        const dustColorsArr = new Float32Array(dustCount * 3);
+        
+        for (let i = 0; i < dustCount; i++) {
+            // Larger radius, spherical
+            const rad = 3.2 + Math.random() * 1.5;
+            const theta2 = Math.random() * Math.PI * 2;
+            const phi2 = Math.acos(2 * Math.random() - 1);
+            dustPositions[i*3] = rad * Math.sin(phi2) * Math.cos(theta2);
+            dustPositions[i*3+1] = rad * Math.sin(phi2) * Math.sin(theta2) * 0.6;
+            dustPositions[i*3+2] = rad * Math.cos(phi2);
+            
+            // Dust colors: pale blue, silver, light gold
+            const col = new THREE.Color();
+            const randHue = 0.55 + Math.random() * 0.25;
+            col.setHSL(randHue, 0.5, 0.65 + Math.random() * 0.3);
+            dustColorsArr[i*3] = col.r;
+            dustColorsArr[i*3+1] = col.g;
+            dustColorsArr[i*3+2] = col.b;
+        }
+        dustGeometry.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
+        dustGeometry.setAttribute('color', new THREE.BufferAttribute(dustColorsArr, 3));
+        const dustMaterial = new THREE.PointsMaterial({
+            size: 0.022,
+            vertexColors: true,
+            transparent: true,
+            opacity: 0.5,
+            blending: THREE.AdditiveBlending
+        });
+        const dustSystem = new THREE.Points(dustGeometry, dustMaterial);
+        scene.add(dustSystem);
+        
+        // --- Small Orbiting Particles: a ring of sparkles around the knot ---
+        const ringCount = 800;
+        const ringGeo = new THREE.BufferGeometry();
+        const ringPositions = new Float32Array(ringCount * 3);
+        const ringColors = new Float32Array(ringCount * 3);
+        for (let i = 0; i < ringCount; i++) {
+            const angle = (i / ringCount) * Math.PI * 2;
+            const radiusRing = 1.45;
+            const yOffset = Math.sin(angle * 3) * 0.2;
+            const x = Math.cos(angle) * radiusRing;
+            const z = Math.sin(angle) * radiusRing;
+            const y = yOffset + Math.cos(angle * 2) * 0.15;
+            ringPositions[i*3] = x;
+            ringPositions[i*3+1] = y;
+            ringPositions[i*3+2] = z;
+            
+            const ringColor = new THREE.Color().setHSL(0.65 + Math.sin(angle) * 0.1, 1.0, 0.65);
+            ringColors[i*3] = ringColor.r;
+            ringColors[i*3+1] = ringColor.g;
+            ringColors[i*3+2] = ringColor.b;
+        }
+        ringGeo.setAttribute('position', new THREE.BufferAttribute(ringPositions, 3));
+        ringGeo.setAttribute('color', new THREE.BufferAttribute(ringColors, 3));
+        const ringPointsMat = new THREE.PointsMaterial({ size: 0.025, vertexColors: true, blending: THREE.AdditiveBlending, transparent: true });
+        const ringPoints = new THREE.Points(ringGeo, ringPointsMat);
+        scene.add(ringPoints);
+        
+        // --- Subtle background star field (distant, static but rotating slowly) ---
+        const starCount = 1500;
+        const starGeo = new THREE.BufferGeometry();
+        const starPositionsArray = new Float32Array(starCount * 3);
+        for (let i = 0; i < starCount; i++) {
+            // Large radius sphere
+            const rad = 25 + Math.random() * 20;
+            const thetaS = Math.random() * Math.PI * 2;
+            const phiS = Math.acos(2 * Math.random() - 1);
+            starPositionsArray[i*3] = rad * Math.sin(phiS) * Math.cos(thetaS);
+            starPositionsArray[i*3+1] = rad * Math.sin(phiS) * Math.sin(thetaS);
+            starPositionsArray[i*3+2] = rad * Math.cos(phiS);
+        }
+        starGeo.setAttribute('position', new THREE.BufferAttribute(starPositionsArray, 3));
+        const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.08, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending });
+        const starsField = new THREE.Points(starGeo, starMat);
+        scene.add(starsField);
+        
+        // --- Animation Variables ---
+        let time = 0;
+        
+        // Store original colors for dynamic lighting changes
+        // Helper function to update light colors smoothly
+        function animateLights(t) {
+            // moving lights positions: circles around Y axis with different radii and heights
+            const radius1 = 2.2;
+            const radius2 = 2.8;
+            const radius3 = 3.0;
+            const speed1 = 0.6;
+            const speed2 = 0.9;
+            const speed3 = 0.4;
+            
+            movingLight1.position.x = Math.sin(t * speed1) * radius1;
+            movingLight1.position.z = Math.cos(t * speed1 * 0.9) * radius1;
+            movingLight1.position.y = Math.sin(t * 1.2) * 1.2;
+            
+            movingLight2.position.x = Math.cos(t * speed2) * radius2;
+            movingLight2.position.z = Math.sin(t * speed2 * 1.1) * radius2;
+            movingLight2.position.y = Math.cos(t * 0.8) * 1.5;
+            
+            movingLight3.position.x = Math.sin(t * speed3) * radius3;
+            movingLight3.position.z = Math.cos(t * speed3 * 0.7) * radius3;
+            movingLight3.position.y = Math.sin(t * 1.5) * 1.0;
+            
+            // change colors dynamically for moving lights
+            const hue1 = (t * 0.15) % 1;
+            const hue2 = (t * 0.2 + 0.4) % 1;
+            const hue3 = (t * 0.25 + 0.7) % 1;
+            movingLight1.color.setHSL(hue1, 1.0, 0.6);
+            movingLight2.color.setHSL(hue2, 1.0, 0.6);
+            movingLight3.color.setHSL(hue3, 1.0, 0.55);
+            
+            // rim light subtle intensity pulse
+            rimLight.intensity = 0.7 + Math.sin(t * 1.8) * 0.2;
+            fillLight.intensity = 0.45 + Math.sin(t * 1.2) * 0.15;
+            
+            // directional light intensity slight variation
+            dirLight.intensity = 0.9 + Math.sin(t * 0.7) * 0.15;
+            
+            // change central knot emissive intensity for pulsating glow
+            const emissivePulse = 0.4 + Math.sin(t * 1.5) * 0.15;
+            material.emissiveIntensity = emissivePulse;
+        }
+        
+        // --- Main Animation Loop ---
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            time += 0.016; // approx delta time increment (smooth)
+            
+            // 1. Rotate the main knot and its wireframe
+            torusKnot.rotation.x += 0.004;
+            torusKnot.rotation.y += 0.007;
+            torusKnot.rotation.z += 0.003;
+            knotWire.rotation.copy(torusKnot.rotation);
+            
+            // 2. Rotate ring of particles (orbiting effect)
+            ringPoints.rotation.y += 0.01;
+            ringPoints.rotation.x = Math.sin(time * 0.5) * 0.2;
+            ringPoints.rotation.z = Math.cos(time * 0.7) * 0.1;
+            
+            // 3. Rotate particle cloud & dust system slowly for ethereal motion
+            particleSystem.rotation.y += 0.001;
+            particleSystem.rotation.x = Math.sin(time * 0.2) * 0.1;
+            dustSystem.rotation.y -= 0.0008;
+            dustSystem.rotation.z = Math.cos(time * 0.15) * 0.05;
+            
+            // 4. Stars rotate extremely slowly
+            starsField.rotation.y += 0.0003;
+            starsField.rotation.x += 0.0002;
+            
+            // 5. Dynamic lighting updates
+            animateLights(time);
+            
+            // 6. Slight scale breathing effect for torus knot (subtle)
+            const scaleFactor = 1 + Math.sin(time * 1.8) * 0.012;
+            torusKnot.scale.set(scaleFactor, scaleFactor, scaleFactor);
+            knotWire.scale.set(scaleFactor * 1.02, scaleFactor * 1.02, scaleFactor * 1.02);
+            
+            // 7. Update the moving ring points colors over time (optional: change material tint)
+            // Not necessary for performance, but we can slightly rotate color attribute? 
+            // Instead make the ring points rotate and we already have color per vertex, but it's static.
+            // We'll just let the colors as is for efficiency, but it looks great.
+            
+            // 8. Bloom strength subtle oscillation for extra "pulse"
+            bloomPass.strength = 0.65 + Math.sin(time * 0.9) * 0.08;
+            
+            // Update controls for smooth interaction
+            controls.update(); // only needed if damping or autoRotate is on, but we keep for inertia
+            
+            // Render via effect composer (with bloom)
+            effectComposer.render();
+        }
+        
+        // Start animation
+        animate();
+        
+        // --- Handle Window Resize ---
+        window.addEventListener('resize', onWindowResize, false);
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            effectComposer.setSize(window.innerWidth, window.innerHeight);
+        }
+        
+        // Small console greeting
+        console.log('3D Animation Loaded | Torus Knot + Dynamic Particle Field | Bloom Effect Active');
+        
+        // Optional: Add a very faint grid helper for depth (barely visible)
+        const gridHelper = new THREE.GridHelper(12, 20, 0x88aaff, 0x335588);
+        gridHelper.position.y = -1.8;
+        gridHelper.material.transparent = true;
+        gridHelper.material.opacity = 0.12;
+        scene.add(gridHelper);
+        
+        // Simple axis helper not needed, but adds a little reference (disabled to keep clean)
+        // Instead a subtle ring at bottom
+        const ringFloorGeo = new THREE.TorusGeometry(1.6, 0.03, 64, 200);
+        const ringFloorMat = new THREE.MeshStandardMaterial({ color: 0x66aaff, emissive: 0x224466, emissiveIntensity: 0.2 });
+        const decorativeRing = new THREE.Mesh(ringFloorGeo, ringFloorMat);
+        decorativeRing.rotation.x = Math.PI / 2;
+        decorativeRing.position.y = -1.4;
+        scene.add(decorativeRing);
+        
+        // Additional floating orbs? Not needed but adds charm: 3 tiny energy spheres rotating
+        const orbMat = new THREE.MeshStandardMaterial({ color: 0xff88aa, emissive: 0xff2288, emissiveIntensity: 0.5 });
+        const orb1 = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 16), orbMat);
+        const orb2 = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 16), orbMat);
+        const orb3 = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 16), orbMat);
+        scene.add(orb1);
+        scene.add(orb2);
+        scene.add(orb3);
+        
+        // Animate little orbs separately
+        function animateOrbs(t) {
+            orb1.position.x = Math.sin(t * 1.2) * 1.3;
+            orb1.position.z = Math.cos(t * 1.2) * 1.3;
+            orb1.position.y = Math.sin(t * 2.1) * 0.8;
+            orb2.position.x = Math.sin(t * 1.8 + 2.0) * 1.5;
+            orb2.position.z = Math.cos(t * 1.5 + 1.0) * 1.4;
+            orb2.position.y = Math.cos(t * 1.9) * 0.9;
+            orb3.position.x = Math.sin(t * 2.2 + 3.0) * 1.1;
+            orb3.position.z = Math.cos(t * 2.0 + 2.5) * 1.2;
+            orb3.position.y = Math.sin(t * 2.5) * 0.7;
+            
+            // color shift for orbs
+            const hueOrb = (t * 0.3) % 1;
+            orbMat.color.setHSL(hueOrb, 1.0, 0.6);
+        }
+        
+        
+        window.originalAnimate = animate; // backup not needed, but we redefine.
+        // Redefine animate fully with all components + orbs
+        window.animate = function() {
+            requestAnimationFrame(window.animate);
+            
+            time += 0.016;
+            
+            // Knot & wireframe rotation
+            torusKnot.rotation.x += 0.004;
+            torusKnot.rotation.y += 0.007;
+            torusKnot.rotation.z += 0.003;
+            knotWire.rotation.copy(torusKnot.rotation);
+            
+            // Ring points rotation
+            ringPoints.rotation.y += 0.01;
+            ringPoints.rotation.x = Math.sin(time * 0.5) * 0.2;
+            ringPoints.rotation.z = Math.cos(time * 0.7) * 0.1;
+            
+            // Particle clouds rotation
+            particleSystem.rotation.y += 0.001;
+            particleSystem.rotation.x = Math.sin(time * 0.2) * 0.1;
+            dustSystem.rotation.y -= 0.0008;
+            dustSystem.rotation.z = Math.cos(time * 0.15) * 0.05;
+            starsField.rotation.y += 0.0003;
+            starsField.rotation.x += 0.0002;
+            
+            // Dynamic lights
+            animateLights(time);
+            
+            // Breathing scale
+            const scaleFactor = 1 + Math.sin(time * 1.8) * 0.012;
+            torusKnot.scale.set(scaleFactor, scaleFactor, scaleFactor);
+            knotWire.scale.set(scaleFactor * 1.02, scaleFactor * 1.02, scaleFactor * 1.02);
+            
+            // Bloom strength pulse
+            bloomPass.strength = 0.65 + Math.sin(time * 0.9) * 0.08;
+            
+            // Energy orbs animation
+            if (orb1 && orb2 && orb3) {
+                orb1.position.x = Math.sin(time * 1.2) * 1.3;
+                orb1.position.z = Math.cos(time * 1.2) * 1.3;
+                orb1.position.y = Math.sin(time * 2.1) * 0.8;
+                orb2.position.x = Math.sin(time * 1.8 + 2.0) * 1.5;
+                orb2.position.z = Math.cos(time * 1.5 + 1.0) * 1.4;
+                orb2.position.y = Math.cos(time * 1.9) * 0.9;
+                orb3.position.x = Math.sin(time * 2.2 + 3.0) * 1.1;
+                orb3.position.z = Math.cos(time * 2.0 + 2.5) * 1.2;
+                orb3.position.y = Math.sin(time * 2.5) * 0.7;
+                const hueOrb = (time * 0.3) % 1;
+                orbMat.color.setHSL(hueOrb, 1.0, 0.65);
+            }
+            
+            controls.update();
+            effectComposer.render();
+        };
+        
+        // Start the final animation loop
+        window.animate();
+        
+    </script>
+</body>
+</html>
